@@ -246,16 +246,22 @@ def pwm_status(log_dir: Path) -> dict[str, Any]:
             lines = lines[1:]
         for line in reversed(lines):
             fields = next(csv.reader([line.decode("ascii")]))
-            if len(fields) != 5 or fields[0] == "received_at_utc":
+            if len(fields) not in (5, 7, 8) or fields[0] == "received_at_utc":
                 continue
             stamp = datetime.fromisoformat(fields[0])
             uptime, temperature, fan, pump = int(fields[1]), float(fields[2]), int(fields[3]), int(fields[4])
             if not (0 <= uptime <= 0xFFFFFFFF and math.isfinite(temperature)
                     and 0 <= fan <= 100 and 0 <= pump <= 100):
                 continue
+            extras = [None if value == "" else float(value) for value in fields[5:]]
+            if any(value is not None and not math.isfinite(value) for value in extras):
+                continue
+            extras = extras[:2]
+            extras += [None] * (2 - len(extras))
             age = (datetime.now(timezone.utc) - stamp).total_seconds()
             result.update(connected=0 <= age < 5, received_at_utc=fields[0], time_ms=uptime,
                           coolant_temp_c=temperature, fan_duty_percent=fan, pump_duty_percent=pump)
+            result.update({f"thermistor_{i + 1}_c": value for i, value in enumerate(extras)})
             break
     except (OSError, ValueError, UnicodeError, csv.Error, TypeError):
         pass
@@ -277,7 +283,7 @@ async def pwm_download(request: web.Request) -> web.StreamResponse:
     path = request.app["state"].log_dir / "coolant" / filename
     if not path.is_file() or path.is_symlink():
         raise web.HTTPNotFound()
-    # Snapshot the length at a complete row so active recordings stay downloadable.
+
     with path.open("rb") as source:
         source.seek(0, os.SEEK_END)
         size = source.tell()

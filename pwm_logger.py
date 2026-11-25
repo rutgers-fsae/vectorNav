@@ -9,19 +9,23 @@ import select
 import signal
 import termios
 
-HEADER = ["received_at_utc", "time_ms", "coolant_temp_c", "fan_duty_percent", "pump_duty_percent"]
+HEADER = ["received_at_utc", "time_ms", "coolant_temp_c", "fan_duty_percent", "pump_duty_percent", "thermistor_1_c", "thermistor_2_c"]
 
 
 def parse_sample(line):
     try:
         fields = line.decode("ascii").strip().split(",")
-        if len(fields) != 4:
+        if len(fields) not in (4, 6, 7):
             return None
         uptime, temperature, fan, pump = int(fields[0]), float(fields[1]), int(fields[2]), int(fields[3])
         if not (0 <= uptime <= 0xFFFFFFFF and math.isfinite(temperature)
                 and 0 <= fan <= 100 and 0 <= pump <= 100):
             return None
-        return uptime, temperature, fan, pump
+        extras = tuple(None if value == "" else float(value) for value in fields[4:])
+        if any(value is not None and not math.isfinite(value) for value in extras):
+            return None
+
+        return (uptime, temperature, fan, pump, *extras[:2])
     except (UnicodeError, ValueError):
         return None
 
@@ -44,7 +48,7 @@ def record(fd, output, stopped):
                 pending.clear()
                 discard = False
                 if sample is not None:
-                    writer.writerow([datetime.now(timezone.utc).isoformat(), *sample])
+                    writer.writerow([datetime.now(timezone.utc).isoformat(), *sample, *([None] * (6 - len(sample)))])
                     output.flush()
                     os.fsync(output.fileno())
             elif not discard:

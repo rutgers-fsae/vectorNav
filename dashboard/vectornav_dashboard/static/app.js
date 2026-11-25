@@ -125,6 +125,10 @@ async function refreshStatus() {
     const pwm = data.pwm || {}, live = pwm.connected;
     $("pwm-status").textContent = live ? "Receiving · 1 Hz" : "No recent samples";
     $("pwm-coolant").textContent = !live ? "—" : pwm.coolant_temp_c === -999 ? "Fault" : fmt(pwm.coolant_temp_c, 2);
+    for (let i = 1; i <= 2; i++) {
+      const value = pwm[`thermistor_${i}_c`];
+      $(`pwm-thermistor-${i}`).textContent = !live ? "—" : value == null ? "Not configured" : value === -999 ? "Fault" : fmt(value, 2);
+    }
     $("pwm-fan").textContent = live ? fmt(pwm.fan_duty_percent, 0) : "—";
     $("pwm-pump").textContent = live ? fmt(pwm.pump_duty_percent, 0) : "—";
     $("pwm-uptime").textContent = live ? fmt(pwm.time_ms / 1000, 0) : "—";
@@ -132,7 +136,7 @@ async function refreshStatus() {
     $("viewer-count").textContent = `${Math.max(1, data.viewers)} viewer${data.viewers === 1 ? "" : "s"}`;
     $("disk").textContent = bytes(data.health.disk_free);
     $("temperature").textContent = data.health.cpu_temp_c == null ? "—" : `${fmt(data.health.cpu_temp_c)} °C`;
-  } catch { $("connection-pill").className = "pill offline"; $("pwm-status").textContent = "Dashboard unavailable"; ["pwm-coolant", "pwm-fan", "pwm-pump", "pwm-uptime"].forEach(id => $(id).textContent = "—"); }
+  } catch { $("connection-pill").className = "pill offline"; $("pwm-status").textContent = "Dashboard unavailable"; ["pwm-coolant", "pwm-fan", "pwm-pump", "pwm-uptime", "pwm-thermistor-1", "pwm-thermistor-2"].forEach(id => $(id).textContent = "—"); }
 }
 async function refreshSessions() {
   const list = $("sessions-list");
