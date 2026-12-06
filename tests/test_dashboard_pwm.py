@@ -10,6 +10,24 @@ from vectornav_dashboard.server import create_app, pwm_status
 
 
 class PwmDashboardTests(unittest.IsolatedAsyncioTestCase):
+    async def test_extra_sensor_status(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / 'coolant').mkdir()
+            path = root / 'coolant/coolant_20261009T120000_123456Z.csv'
+            stamp = datetime.now(timezone.utc).isoformat()
+            path.write_text(f'{stamp},123,38.25,60,70,24.5,-999\n')
+            pwm = pwm_status(root)
+            self.assertTrue(pwm['connected'])
+            self.assertEqual(pwm['thermistor_1_c'], 24.5)
+            self.assertEqual(pwm['thermistor_2_c'], -999)
+            path.write_text(f'{stamp},123,38.25,60,70,24.5,-999,\n')
+            self.assertEqual(pwm_status(root)['thermistor_2_c'], -999)
+            path.write_text(f'{stamp},123,38.25,60,70,nan,\n')
+            self.assertFalse(pwm_status(root)['connected'])
+            path.write_text(f'{stamp},123,38.25,60,70\n')
+            self.assertIsNone(pwm_status(root)['thermistor_1_c'])
+
     async def test_telemetry_download_snapshot_and_validation(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -17,9 +35,9 @@ class PwmDashboardTests(unittest.IsolatedAsyncioTestCase):
             coolant.mkdir()
             name = 'coolant_20261009T120000_123456Z.csv'
             path = coolant / name
-            header = 'received_at_utc,time_ms,coolant_temp_c,fan_duty_percent,pump_duty_percent\n'
+            header = 'received_at_utc,time_ms,coolant_temp_c,fan_duty_percent,pump_duty_percent,thermistor_1_c,thermistor_2_c\n'
             stamp = datetime.now(timezone.utc).isoformat()
-            content = header + f'{stamp},12345,38.25,60,70\n'
+            content = header + f'{stamp},12345,38.25,60,70,22.5,-999\n'
             path.write_text(content + 'partial')
             (coolant / 'coolant_secret.csv').write_text('secret')
             auth = root / 'auth.json'
@@ -35,6 +53,8 @@ class PwmDashboardTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(pwm['connected'])
                 self.assertEqual(pwm['coolant_temp_c'], 38.25)
                 self.assertEqual(pwm['fan_duty_percent'], 60)
+                self.assertEqual(pwm['thermistor_1_c'], 22.5)
+                self.assertEqual(pwm['thermistor_2_c'], -999)
                 response = await client.get('/api/pwm/sessions')
                 self.assertEqual([p['filename'] for p in (await response.json())['sessions']], [name])
                 response = await client.get('/api/pwm/sessions/' + name)
