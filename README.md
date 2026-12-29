@@ -20,6 +20,20 @@ options.
 
 ## Live dashboard
 
+The dashboard source and tests live in the standalone
+[pi-dashboard repository](https://github.com/rutgers-fsae/pi-dashboard), pinned
+here as the `dashboard` submodule. After cloning or pulling this repository:
+
+```bash
+git submodule update --init --recursive
+```
+
+Do this before copying the checkout to a Pi or running the installer. Existing
+checkouts whose tracked dashboard files were replaced by the submodule need
+the same command. See [dashboard/README.md](dashboard/README.md) for standalone
+development and dashboard tests. The installer and systemd service remain here;
+the installed package, paths, PIN file, and recordings are unchanged.
+
 The Pi-local dashboard is served at `http://<pi-address>:8080`. It provides a
 live east/north position plot, logger and Pi health, completed CSV downloads,
 and PIN-protected operator controls for:
@@ -88,6 +102,7 @@ For an automated installation, clone or copy this repository onto the Pi and
 run:
 
 ```bash
+git submodule update --init --recursive
 chmod +x deploy/install-rpi.sh
 sudo ./deploy/install-rpi.sh
 ```

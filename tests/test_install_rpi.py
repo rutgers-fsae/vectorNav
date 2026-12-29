@@ -34,6 +34,13 @@ class InstallRpiTests(unittest.TestCase):
         self.assertIn('"${INSTALL_DIR}" \\\n    "${INSTALL_DIR}/dashboard"', SCRIPT)
         self.assertIn('ExecStart=/opt/vectornav/venv/bin/rfr-vectornav-logger ', service)
 
+    def test_missing_dashboard_is_rejected_before_system_changes(self):
+        check = '[[ -f "${SOURCE_DIR}/dashboard/pyproject.toml" ]]'
+        self.assertIn(check, SCRIPT)
+        self.assertIn('git submodule update --init --recursive', SCRIPT)
+        self.assertLess(SCRIPT.index(check), SCRIPT.index('apt-get update'))
+        self.assertLess(SCRIPT.index(check), SCRIPT.index('systemctl stop'))
+
 
 if __name__ == "__main__":
     unittest.main()

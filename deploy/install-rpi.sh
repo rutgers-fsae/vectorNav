@@ -131,6 +131,8 @@ SOURCE_DIR="$(dirname -- "${SCRIPT_DIR}")"
     die "could not find rfr_vn300_logger.py above ${SCRIPT_DIR}"
 [[ -f "${SOURCE_DIR}/python/pyproject.toml" ]] ||
     die "could not find the VectorNav Python package"
+[[ -f "${SOURCE_DIR}/dashboard/pyproject.toml" ]] ||
+    die "dashboard submodule missing; run git submodule update --init --recursive before installing"
 
 log "Installing Raspberry Pi OS dependencies"
 export DEBIAN_FRONTEND=noninteractive
